@@ -1,0 +1,18 @@
+{
+  "name": "everything-evenhub",
+  "displayName": "Everything EvenHub",
+  "version": "0.1.0",
+  "description": "AI development skills for Even Realities G2 smart glasses apps — scaffolding, UI, input handling, device features, simulator testing, font measurement, and SDK/CLI reference.",
+  "descriptionZh": "Even Realities G2 智能眼镜应用开发的 AI 辅助技能集 — 项目脚手架、UI 构建、输入处理、设备功能、模拟器测试、字体测量和 SDK/CLI 参考。",
+  "author": {
+    "name": "Even Realities"
+  },
+  "homepage": "https://github.com/even-realities/everything-evenhub",
+  "repository": "https://github.com/even-realities/everything-evenhub",
+  "logo": "./assets/avatar.svg",
+  "keywords": ["qoder-plugin", "skill", "even-realities", "g2", "smart-glasses", "even-hub"],
+  "category": "developer-tools",
+  "tags": ["skill"],
+  "skills": "./skills/",
+  "preserveUpstreamMetadata": true
+}

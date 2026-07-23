@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Unicorn Dash G2</title>
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+      }
+      /* 浏览器预览: 288x144 framebuffer 放大 2x 显示 */
+      #preview {
+        width: 576px;
+        height: 288px;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="preview" width="288" height="144"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
