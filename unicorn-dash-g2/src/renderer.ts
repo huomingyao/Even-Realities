@@ -1,5 +1,5 @@
 // ============================================================
-// Unicorn Dash G2 - 像素 framebuffer 渲染器
+// Dino Dash G2 - 像素 framebuffer 渲染器
 // 输出 288x144 的 4-bit 灰度像素 (每字节 0-15), 供 image 容器显示
 // 逻辑画面 128x64 (Arduboy 原生) 2x 放大 = 256x128, 居中放置
 // ============================================================
@@ -10,11 +10,15 @@ import {
 } from './types'
 import {
   Sprite,
-  LOGO_A, LOGO_B, BG_A, BG_B, MOON,
-  STAR_ANIM, UNICORN, UNICORN_MASK,
-  STAR_ITEM, STAR_ITEM_MASK, GHOST, GHOST_MASK,
+  LOGO_DINO, DINO, DINO_MASK,
+  CACTUS, CACTUS_MASK, CLOUD,
+  BG_A, BG_B, MOON,
+  STAR_ANIM, STAR_ITEM, STAR_ITEM_MASK,
   FONT_3X5, FONT_W, FONT_H, FONT_SPACING,
 } from './sprites'
+
+/** 16x16 精灵的绘制 y 偏移 (底部对齐) */
+const SPRITE_OFFSET = 15
 
 // ---- 物理 (framebuffer) 尺寸: image 容器上限 288x144 ----
 export const FB_W = 288
@@ -31,12 +35,18 @@ const V_MOON = 14
 const V_PARTICLE = 12
 const V_UI = 12     // 菜单/GAME OVER 文字
 const V_SKYSTAR = 10
-const V_FAR = 6     // 远山 (灰度层次: 比 1-bit 原版更立体)
+const V_CLOUD = 8   // 云朵 (比远山稍亮)
+const V_FAR = 6     // 远山 (灰度层次)
 
-// ---- 天空星星位置 (与原版一致), 相位由 game.starPhase 驱动 ----
+// ---- 天空星星位置, 相位由 game.starPhase 驱动 ----
 const SKY_STARS: ReadonlyArray<readonly [number, number]> = [
   [2, 13], [23, 3], [27, 24], [42, 7], [59, 16],
   [77, 8], [92, 21], [109, 9], [116, 17],
+]
+
+// ---- 云朵位置 (固定x, 随帧数缓慢左移) ----
+const CLOUD_POSITIONS: ReadonlyArray<readonly [number, number]> = [
+  [10, 6], [55, 14], [95, 4],
 ]
 
 // ============================================================
@@ -65,7 +75,7 @@ function blit(fb: Uint8Array, sp: Sprite, x: number, y: number, v: number): void
   }
 }
 
-/** 绘制遮罩: px=1 处清 0 (透明 = 镂空背景, 与原版 drawBitmap BLACK 一致) */
+/** 绘制遮罩: px=1 处清 0 (透明 = 镂空背景) */
 function blitMask(fb: Uint8Array, sp: Sprite, x: number, y: number): void {
   blit(fb, sp, x, y, 0)
 }
@@ -95,16 +105,23 @@ function pad8(n: number): string {
 }
 
 // ============================================================
-// 图层渲染 (调用顺序与原版 statePlayUpdate 一致)
+// 图层渲染
 // ============================================================
 
-/** 背景层 1: 月亮 + 9 颗闪烁星 */
+/** 背景层 1: 月亮 + 闪烁星 + 云朵 */
 function renderSky(fb: Uint8Array, game: Game): void {
   blit(fb, MOON, 12, 4, V_MOON)
   for (let i = 0; i < SKY_STARS.length; i++) {
     const [sx, sy] = SKY_STARS[i]
     const frame = (game.starPhase + i) % STAR_ANIM.length
     blit(fb, STAR_ANIM[frame], sx, sy, V_SKYSTAR)
+  }
+  // 云朵 (缓慢左移, 出屏后回卷)
+  for (let i = 0; i < CLOUD_POSITIONS.length; i++) {
+    const [baseX, cy] = CLOUD_POSITIONS[i]
+    const offset = Math.floor(game.frame / 3)
+    const cx = ((baseX - offset) % (LW + 24) + LW + 24) % (LW + 24) - 12
+    blit(fb, CLOUD, cx, cy, V_CLOUD)
   }
 }
 
@@ -115,20 +132,20 @@ function renderFarMountains(fb: Uint8Array, game: Game): void {
   }
 }
 
-/** 背景层 3: 近景剪影 (24x24 tile @ y=41, 清黑镂空遮挡远山) */
-function renderNearMountains(fb: Uint8Array, game: Game): void {
+/** 背景层 3: 沙漠地面剪影 (24x24 tile @ y=41, 清黑镂空遮挡远山) */
+function renderNearGround(fb: Uint8Array, game: Game): void {
   for (let i = 0; i <= 6; i++) {
     blitMask(fb, BG_B, i * 24 - game.bgNear, 41)
   }
 }
 
-/** 障碍物: 先遮罩镂空, 再画本体 (与原版一致) */
+/** 障碍物: 先遮罩镂空, 再画本体 */
 function renderObjects(fb: Uint8Array, game: Game): void {
   for (const obj of game.objects) {
-    const dy = obj.y - 15
-    if (obj.type === 'ghost') {
-      blitMask(fb, GHOST_MASK, obj.x, dy)
-      blit(fb, GHOST, obj.x, dy, V_FULL)
+    const dy = obj.y - SPRITE_OFFSET
+    if (obj.type === 'cactus') {
+      blitMask(fb, CACTUS_MASK, obj.x, dy)
+      blit(fb, CACTUS, obj.x, dy, V_FULL)
     } else {
       blitMask(fb, STAR_ITEM_MASK, obj.x, dy)
       blit(fb, STAR_ITEM, obj.x, dy, V_FULL)
@@ -136,11 +153,11 @@ function renderObjects(fb: Uint8Array, game: Game): void {
   }
 }
 
-/** 独角兽: 3 帧跑动动画 / 跳跃定格 */
-function renderUnicorn(fb: Uint8Array, game: Game): void {
-  const dy = game.player.y - 15
-  blitMask(fb, UNICORN_MASK[game.player.runFrame], PLAYER_X, dy)
-  blit(fb, UNICORN[game.player.runFrame], PLAYER_X, dy, V_FULL)
+/** 恐龙: 3 帧跑动动画 / 跳跃定格 */
+function renderDino(fb: Uint8Array, game: Game): void {
+  const dy = game.player.y - SPRITE_OFFSET
+  blitMask(fb, DINO_MASK[game.player.runFrame], PLAYER_X, dy)
+  blit(fb, DINO[game.player.runFrame], PLAYER_X, dy, V_FULL)
 }
 
 /** 奖励拖尾粒子 */
@@ -151,7 +168,7 @@ function renderParticles(fb: Uint8Array, game: Game): void {
   }
 }
 
-/** 游戏内分数: 右上角 8 位, 破纪录时带 HI 前缀 (与原版一致) */
+/** 游戏内分数: 右上角 8 位, 破纪录时带 HI 前缀 */
 function renderScore(fb: Uint8Array, game: Game): void {
   const s = pad8(game.score)
   text(fb, LW - textW(s) - 2, 2, s, V_FULL)
@@ -164,36 +181,41 @@ function renderScore(fb: Uint8Array, game: Game): void {
 // 场景合成
 // ============================================================
 
-/** 菜单: 原版 logo 布局 + 高分 + 开始提示 */
+/** 菜单: 恐龙 logo + 高分 + 开始提示 */
 function composeMenu(fb: Uint8Array, game: Game): void {
-  blit(fb, LOGO_A, 39, 0, V_FULL)      // 独角兽图案 (原版坐标)
-  blit(fb, LOGO_B, 4, 16, V_FULL)      // "UNICORN DASH" 文字 (原版坐标)
+  // 恐龙 logo 居中偏上 (20x24 精灵)
+  const logoX = Math.floor((LW - 20) / 2)
+  blit(fb, LOGO_DINO, logoX, 2, V_FULL)
 
-  // 高分: 左上角空白区 (logoA 从 x39 起, logoB 从 y16 起)
+  // "DINO DASH" 标题文字
+  const title = 'DINO DASH'
+  text(fb, Math.floor((LW - textW(title)) / 2), 30, title, V_FULL)
+
+  // 高分
   const hi = 'HI ' + game.highScore
-  text(fb, 2, 2, hi, V_UI)
+  text(fb, Math.floor((LW - textW(hi)) / 2), 40, hi, V_UI)
 
-  // 开始提示: 底部 (logo 底部 y=57 之下)
+  // 开始提示
   const hint = 'TAP TO START'
-  text(fb, Math.floor((LW - textW(hint)) / 2), 59, hint, V_UI)
+  text(fb, Math.floor((LW - textW(hint)) / 2), 54, hint, V_UI)
 }
 
 /** 游戏进行中 */
 function composePlaying(fb: Uint8Array, game: Game): void {
   renderSky(fb, game)
   renderFarMountains(fb, game)
-  renderNearMountains(fb, game)
+  renderNearGround(fb, game)
   renderObjects(fb, game)
-  renderUnicorn(fb, game)
+  renderDino(fb, game)
   renderParticles(fb, game)
   renderScore(fb, game)
 }
 
-/** 游戏结束: 场景定格 + 结算 (与原版一致: 不画山脉背景, 保持文字干净) */
+/** 游戏结束: 场景定格 + 结算 */
 function composeGameOver(fb: Uint8Array, game: Game): void {
   renderSky(fb, game)
   renderObjects(fb, game)
-  renderUnicorn(fb, game)
+  renderDino(fb, game)
 
   const go = 'GAME OVER'
   text(fb, Math.floor((LW - textW(go)) / 2), 14, go, V_FULL)
@@ -204,7 +226,6 @@ function composeGameOver(fb: Uint8Array, game: Game): void {
   const hi = 'HI ' + pad8(game.highScore)
   text(fb, Math.floor((LW - textW(hi)) / 2), 34, hi, V_UI)
 
-  // "TAP" 闪烁提示 (约每 4 帧切换)
   if ((game.frame >> 2) % 2 === 0) {
     const tap = 'TAP TO RETRY'
     text(fb, Math.floor((LW - textW(tap)) / 2), 54, tap, V_UI)

@@ -1,5 +1,5 @@
 // ============================================================
-// Unicorn Dash G2 - 主入口
+// Dino Dash G2 - 主入口
 // 官方 Image-Based App Pattern:
 //   - 全屏透明文本容器 = 事件捕获层 (isEventCapture: 1)
 //   - 288x144 图像容器 = 游戏画面 (4-bit 灰度 framebuffer)
@@ -23,7 +23,7 @@ import { composeFrame, FB_W, FB_H } from './renderer'
 // 常量
 // ============================================================
 
-const HS_KEY = 'unicorn_dash_high_score'
+const HS_KEY = 'dino_dash_high_score'
 /** 图像容器在 576x288 画布上居中 */
 const IMG_X = Math.floor((576 - FB_W) / 2)   // 144
 const IMG_Y = Math.floor((288 - FB_H) / 2)   // 72
@@ -44,7 +44,7 @@ const SCREEN_NAME = 'gameScreen'
 async function main() {
   // 1. 等待 SDK Bridge 就绪
   const bridge = await waitForEvenAppBridge()
-  console.log('[UnicornDash] Bridge ready')
+  console.log('[DinoDash] Bridge ready')
 
   // 2. 创建启动页: 透明事件层 (后) + 图像层 (前)
   const eventLayer = new TextContainerProperty({
@@ -81,14 +81,14 @@ async function main() {
 
   if (result !== 0) {
     // one-shot 限制: vite HMR 热重载后页面已存在, 退用 rebuild 重画
-    console.warn('[UnicornDash] createStartUpPageContainer:', result, '- trying rebuild')
+    console.warn('[DinoDash] createStartUpPageContainer:', result, '- trying rebuild')
     const rebuilt = await bridge.rebuildPageContainer(pageConfig)
     if (!rebuilt) {
-      console.error('[UnicornDash] rebuildPageContainer also failed')
+      console.error('[DinoDash] rebuildPageContainer also failed')
       return
     }
   }
-  console.log('[UnicornDash] Page created (event layer + image layer)')
+  console.log('[DinoDash] Page created (event layer + image layer)')
 
   // 3. 输入 + 高分
   const inputManager = setupInput(bridge)
@@ -145,10 +145,10 @@ async function main() {
         if (status === 'success') {
           lastHash = hash
         } else {
-          console.warn('[UnicornDash] updateImageRawData:', status)
+          console.warn('[DinoDash] updateImageRawData:', status)
         }
       } catch (e) {
-        console.warn('[UnicornDash] frame send failed/timeout, retry next tick', e)
+        console.warn('[DinoDash] frame send failed/timeout, retry next tick', e)
       }
     }
 
@@ -251,5 +251,5 @@ function setupScreen() {
 
 // 启动
 main().catch(err => {
-  console.error('[UnicornDash] Fatal error:', err)
+  console.error('[DinoDash] Fatal error:', err)
 })

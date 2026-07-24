@@ -1,5 +1,5 @@
 // ============================================================
-// Unicorn Dash G2 - 游戏核心逻辑 (帧同步)
+// Dino Dash G2 - 游戏核心逻辑 (帧同步)
 // 每次渲染帧发送完成后推进 1 tick, 帧率由 BLE 传输自然限速
 // 物理参数针对 ~2.5 FPS 调校 (原版 60 FPS 等效手感)
 // ============================================================
@@ -9,7 +9,7 @@ import {
   Game, GameObject,
   LW, GROUND, PLAYER_X,
   OBSTACLE_SPEED, JUMP_OFFSETS,
-  GHOST_DIST_MIN, GHOST_DIST_MAX,
+  CACTUS_DIST_MIN, CACTUS_DIST_MAX,
   STAR_DIST_MIN, STAR_DIST_MAX,
   STAR_Y, STAR_SCORE, BONUS_DURATION,
 } from './types'
@@ -49,10 +49,10 @@ export function startRun(game: Game): void {
   game.bonusTicks = 0
   game.justDied = false
 
-  // 3 个对象槽位 (与原版一致): 2 幽灵 + 1 星星, 初始分布在屏幕右侧远处
+  // 3 个对象槽位: 2 仙人掌 + 1 星星, 初始分布在屏幕右侧远处
   game.objects = [
-    { x: LW + randInt(GHOST_DIST_MIN, GHOST_DIST_MAX), y: GROUND, type: 'ghost' },
-    { x: LW + randInt(GHOST_DIST_MIN + 80, GHOST_DIST_MAX + 120), y: GROUND, type: 'ghost' },
+    { x: LW + randInt(CACTUS_DIST_MIN, CACTUS_DIST_MAX), y: GROUND, type: 'cactus' },
+    { x: LW + randInt(CACTUS_DIST_MIN + 80, CACTUS_DIST_MAX + 120), y: GROUND, type: 'cactus' },
     { x: LW + randInt(STAR_DIST_MIN, STAR_DIST_MAX), y: STAR_Y, type: 'star' },
   ]
 
@@ -130,17 +130,17 @@ function tickPlaying(game: Game, input: InputType): void {
     }
   }
 
-  // ---- 7. 碰撞检测 (AABB, 碰撞箱与原版一致) ----
-  // 独角兽碰撞箱: (x+4, y-9, 7x8); 对象碰撞箱: (x+4, y-8, 8x8)
-  const ux = PLAYER_X + 4
-  const uy = p.y - 9
+  // ---- 7. 碰撞检测 (AABB, 与原版独角兽一致) ----
+  // 恐龙碰撞箱: (x+4, y-9, 7x8); 对象碰撞箱: (x+4, y-8, 8x8)
+  const dx = PLAYER_X + 4
+  const dy = p.y - 9
   for (const obj of game.objects) {
     const ox = obj.x + 4
     const oy = obj.y - 8
-    const hit = ux < ox + 8 && ux + 7 > ox && uy < oy + 8 && uy + 8 > oy
+    const hit = dx < ox + 8 && dx + 7 > ox && dy < oy + 8 && dy + 8 > oy
     if (!hit) continue
 
-    if (obj.type === 'ghost') {
+    if (obj.type === 'cactus') {
       game.state = GameState.GAME_OVER
       if (game.score > game.highScore) {
         game.highScore = game.score
@@ -165,12 +165,12 @@ function tickPlaying(game: Game, input: InputType): void {
   game.score++
 }
 
-/** 对象出屏后在屏幕右侧随机距离重生 (原版 objectReset 的简化) */
+/** 对象出屏后在屏幕右侧随机距离重生 */
 function resetObject(obj: GameObject): void {
-  if (obj.type === 'ghost') {
-    obj.x = LW + randInt(GHOST_DIST_MIN, GHOST_DIST_MAX)
-    // 35% 概率悬浮 (低空飘过, 不跳也能躲过; 地面幽灵必须跳)
-    obj.y = Math.random() < 0.35 ? GROUND - randInt(6, 14) : GROUND
+  if (obj.type === 'cactus') {
+    obj.x = LW + randInt(CACTUS_DIST_MIN, CACTUS_DIST_MAX)
+    // 仙人掌始终在地面
+    obj.y = GROUND
   } else {
     obj.x = LW + randInt(STAR_DIST_MIN, STAR_DIST_MAX)
     obj.y = STAR_Y
@@ -178,7 +178,7 @@ function resetObject(obj: GameObject): void {
 }
 
 // ------------------------------------------------------------
-// 粒子系统 (移植原版: 奖励期间从独角兽位置向左飘)
+// 粒子系统 (奖励期间从恐龙位置向左飘)
 // ------------------------------------------------------------
 
 function resetParticles(game: Game): void {
